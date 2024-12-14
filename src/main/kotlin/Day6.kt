@@ -1,7 +1,5 @@
 package de.devisnik
 
-import java.awt.Dimension
-
 /*
 --- Day 6: Guard Gallivant ---
 The Historians use their fancy device again, this time to whisk you all away to the North Pole prototype suit manufacturing lab... in the year 1518! It turns out that having direct access to history is very convenient for a group of historians.
@@ -186,7 +184,7 @@ You need to get the guard stuck in a loop by adding a single new obstruction. Ho
 
 fun main() {
 
-    val realInput =  """
+    val realInput = """
 ....#.....#......#...............................#...........#.......#.....#................#...#....#....#................#..#.#.
 ...................................................................................#...........#............#.....................
 ..........#..............#.................................................#..............#.......................................
@@ -346,7 +344,7 @@ fun main() {
             pairs.toList()
         }
 
-    val guard = input
+    val initialStep = input
         .mapIndexed { row, line ->
             val match = "([<>^v])".toRegex().find(line)
             if (match != null)
@@ -358,39 +356,96 @@ fun main() {
         .map { (m, row) ->
             assert(m.range.first == m.range.last)
             val position = Position(row, m.range.first)
-            val direction = when (val dirChar = m.value.first()) {
-                '^' -> Direction(-1, 0)
-                'v' -> Direction(1, 0)
-                '>' -> Direction(0, 1)
-                '<' -> Direction(0, -1)
-                else -> throw IllegalStateException("unexpected direction char: $dirChar")
-            }
-            position to direction
+            val direction = Direction.from(m.value.first())
+            Step(position, direction)
         }
         .first()
 
     val dimensions = input.size to input.first().length
 
-    val guardedFields = mutableSetOf(guard.first)
-    var position = guard.first
-    var direction = guard.second
+    val patrol = Patrol()
+
+    var position = initialStep.position
+    var direction = initialStep.direction
     var inBounds = position.isInBounds(dimensions)
     while (inBounds) {
+        patrol.add(Step(position, direction))
         val nextPosition = position.move(direction)
         if (obstacles.contains(nextPosition)) {
             direction = direction.turnRight()
         } else {
             if (nextPosition.isInBounds(dimensions))
-                guardedFields.add(nextPosition)
+                patrol.add(Step(nextPosition, direction))
             else {
                 inBounds = false
             }
             position = nextPosition
         }
     }
+    println("Part 1: ${patrol.size()}")
 
-    println(guardedFields.size)
+    val originalPatrol = Parcour(obstacles, dimensions.first, dimensions.second).walk(initialStep)
+    println(originalPatrol.size())
+
+    val allSteps = originalPatrol.stepList
+
+    val allPositions = allSteps.map { it.position }
+    val extraObstaclePositions = allPositions.toMutableSet().minus(initialStep.position)
+
+    var count = 0
+    extraObstaclePositions.forEach { pos ->
+        val obst = obstacles + pos
+        val infinite = Parcour(obst, dimensions.first, dimensions.second)
+            .walk(initialStep)
+            .isInfinite()
+        if (infinite) count += 1
+    }
+
+    println("Part 2: $count")
 }
+
+class Parcour(val obstacles: List<Position>, rows: Int, columns: Int) {
+
+    private val dimensions = rows to columns
+
+    fun walk(initial: Step) : Patrol {
+        val patrol = Patrol()
+        var position = initial.position
+        var direction = initial.direction
+
+        var inBounds = position.isInBounds(dimensions)
+        while (inBounds) {
+            if (!patrol.add(Step(position, direction)))
+                return patrol
+            val nextPosition = position.move(direction)
+            if (obstacles.contains(nextPosition)) {
+                direction = direction.turnRight()
+            } else {
+                if (!nextPosition.isInBounds(dimensions))
+                    inBounds = false
+                position = nextPosition
+            }
+        }
+        return patrol
+    }
+}
+
+class Patrol() {
+
+    val stepList = mutableListOf<Step>()
+    private val steps = mutableSetOf<Step>()
+
+    fun add(step: Step): Boolean {
+        stepList.add(step)
+        return steps.add(step)
+    }
+
+    fun isInfinite() = steps.size < stepList.size
+
+    fun size() = steps.map { it.position }.toSet().size
+}
+
+data class Step(val position: Position, val direction: Direction)
 
 data class Position(val row: Int, val column: Int)
 
@@ -403,6 +458,17 @@ data class Direction(val row: Int, val column: Int) {
     init {
         assert(row >= -1 && row <= 1)
         assert(column >= -1 && column <= 1)
+    }
+
+    companion object {
+
+        fun from(char: Char): Direction = when (char) {
+            '^' -> Direction(-1, 0)
+            'v' -> Direction(1, 0)
+            '>' -> Direction(0, 1)
+            '<' -> Direction(0, -1)
+            else -> throw IllegalStateException("unexpected direction char: $char")
+        }
     }
 }
 

@@ -33,7 +33,19 @@ The engineers just need the total calibration result, which is the sum of the te
 
 Determine which equations could possibly be true. What is their total calibration result?
 
+--- Part Two ---
+The engineers seem concerned; the total calibration result you gave them is nowhere close to being within safety tolerances. Just then, you spot your mistake: some well-hidden elephants are holding a third type of operator.
 
+The concatenation operator (||) combines the digits from its left and right inputs into a single number. For example, 12 || 345 would become 12345. All operators are still evaluated left-to-right.
+
+Now, apart from the three equations that could be made true using only addition and multiplication, the above example has three more equations that can be made true by inserting operators:
+
+156: 15 6 can be made true through a single concatenation: 15 || 6 = 156.
+7290: 6 8 6 15 can be made true using 6 * 8 || 6 * 15.
+192: 17 8 14 can be made true using 17 || 8 + 14.
+Adding up all six test values (the three that could be made before using only + and * plus the new three that can now be made by also using ||) produces the new total calibration result of 11387.
+
+Using your new knowledge of elephant hiding spots, determine which equations could possibly be true. What is their total calibration result?
  */
 fun main() {
 
@@ -940,6 +952,40 @@ fun main() {
             if (equality == true) e.first else 0
         }
         .let { sum -> println("Part 1: $sum") }
+
+
+    equations
+        .sumOf { e ->
+            val numbersCount = e.second.size
+
+            val equality = (0..<pow3(numbersCount - 1))
+                .asSequence()
+                .map { n ->
+                    n.toString(3)
+                        .padStart(numbersCount - 1, '0')
+                        .map { c ->
+                            when (c) {
+                                '0' -> ::plus
+                                '1' -> ::mult
+                                '2' -> ::concat
+                                else -> throw IllegalArgumentException("unexpected input: $c")
+                            }
+                        }
+                }
+                .map { ops ->
+                    val nums = e.second
+                    var result = nums[0]
+                    ops.forEachIndexed { idx, o ->
+                        result = o(result, nums[idx + 1])
+                    }
+                    e.first == result
+                }
+                .firstOrNull { it }
+
+            if (equality == true) e.first else 0
+        }
+        .let { sum -> println("Part 2: $sum") }
+
 }
 
 fun pow2(exponent: Int): Int {
@@ -949,5 +995,13 @@ fun pow2(exponent: Int): Int {
     return result
 }
 
+fun pow3(exponent: Int): Int {
+    assert(exponent >= 0)
+    var result = 1
+    repeat(exponent) { result *= 3 }
+    return result
+}
+
 fun plus(left: Long, right: Long) = left + right
 fun mult(left: Long, right: Long) = left * right
+fun concat(left:Long, right: Long) = (left.toString() + right.toString()).toLong()

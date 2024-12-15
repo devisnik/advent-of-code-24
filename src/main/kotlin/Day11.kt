@@ -53,6 +53,11 @@ After 6 blinks:
 In this example, after blinking six times, you would have 22 stones. After blinking 25 times, you would have 55312 stones!
 
 Consider the arrangement of stones in front of you. How many stones will you have after blinking 25 times?
+
+--- Part Two ---
+The Historians sure are taking a long time. To be fair, the infinite corridors are very large.
+
+How many stones would you have after blinking a total of 75 times?
  */
 fun main() {
 
@@ -76,8 +81,56 @@ fun main() {
     var current = initial
     repeat(25) {
         current = blink(current)
+        println("$it. ${current.size}")
     }
     println("Part 1: ${current.size}")
+
+    val sorted = initial.sorted()
+    val arrange = sorted
+        .groupBy { it }
+        .map { e -> e.key to e.value.size.toLong() }
+        .toMap()
+        .toMutableMap()
+
+
+    var currArr = arrange
+    repeat(75) {
+        currArr = blink(currArr)
+    }
+
+    currArr
+        .map { it.value }
+        .sum()
+        .let { println("Part 2: $it") }
+}
+
+fun blink(arrangement: Map<Long, Long>): MutableMap<Long, Long> {
+    val blinked = mutableMapOf<Long, Long>()
+    for (item in arrangement) {
+        when {
+            item.key == 0L -> {
+                val oldOne = blinked.getOrDefault(1L, 0)
+                blinked[1L] = oldOne + item.value
+            }
+
+            item.key.toString().length.mod(2) == 0 -> {
+                val numStr = item.key.toString()
+                val left = numStr.substring(0..<numStr.length / 2).toLong()
+                val right = numStr.substring(numStr.length / 2).toLong()
+                val oldLeft = blinked.getOrDefault(left, 0)
+                blinked[left] = oldLeft + item.value
+                val oldRight = blinked.getOrDefault(right, 0)
+                blinked[right] = oldRight + item.value
+            }
+
+            else -> {
+                val newKey = item.key * 2024
+                val old = blinked.getOrDefault(newKey, 0)
+                blinked[newKey] = old + item.value
+            }
+        }
+    }
+    return blinked
 }
 
 fun blink(arrangement: List<Long>): List<Long> {

@@ -77,7 +77,7 @@ fun main() {
         2333133121414131402
     """.trimIndent()
 
-    val input = sampleInput
+    val input = realInput
 
     val numbers = input
         .lines()
@@ -85,10 +85,74 @@ fun main() {
         .first()
         .map { c -> c.digitToInt() }
 
+    part1(numbers)
+
+    val memory = numbers
+        .mapIndexed { index, number ->
+            if ((index / 2) * 2 == index)
+                (index / 2) to number
+            else
+                -1 to number
+        }
+        .toMutableList()
+
+//    println(memory)
+
+    (memory.indices).reversed().forEach { highest ->
+//        println(highest)
+        val fileId = memory[highest].first
+        if (fileId >= 0)
+            moveIndex(fileId, memory)
+    }
+//    println(memory)
+
+    val fullMemory = mutableListOf<Int>()
+    memory.forEach { e ->
+        repeat(e.second) { fullMemory.add(e.first) }
+    }
+
+//    println(fullMemory)
+
+    val sum = fullMemory
+        .mapIndexed { index, value ->
+            if (value == -1) 0 else index * value
+        }
+        .sumOf { it.toLong() }
+
+    println("Part 2: $sum")
+}
+
+fun moveIndex(fileId: Int, memory: MutableList<Pair<Int, Int>>) {
+    val position = memory
+        .asSequence()
+        .mapIndexed { index, mem -> index to mem }
+//        .onEach { println(it) }
+        .filter { it.second.first == fileId }
+        .first()
+        .first
+
+    val toMove = memory[position]
+//    println("toMove: $toMove")
+
+    (0..<position).forEach { memIdx ->
+        val block = memory[memIdx]
+        if (block.first == -1 && block.second >= toMove.second) {
+            memory[memIdx] = toMove
+            memory[position] = -1 to toMove.second
+            val sizeDiff = block.second - toMove.second
+            if (sizeDiff > 0) memory.add(memIdx + 1, -1 to sizeDiff)
+            return
+        }
+    }
+
+}
+
+
+private fun part1(numbers: List<Int>) {
     val memory = IntArray(numbers.sum())
 
 //    println(numbers)
-    println(memory.size)
+//    println(memory.size)
 
     var pointer = 0
     numbers.forEachIndexed { index, number ->

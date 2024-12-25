@@ -83,6 +83,7 @@ So, it has a total price of 1930.
 
 What is the total price of fencing all regions on your map?
 
+Part1: 1361494
 
 --- Part Two ---
 Fortunately, the Elves are trying to order so much fence that they qualify for a bulk discount!
@@ -311,6 +312,15 @@ NNNNNNNNHHHHHHHHHYYYYYYYYYYYYYYYYYYHHHHHXXXXXXXRRRRRRRRRRRRRRRSSSSSSSSSSSSSSKKKK
         EEEC
     """.trimIndent()
 
+    val anotherSample = """
+        AAAAAA
+        AAABBA
+        AAABBA
+        ABBAAA
+        ABBAAA
+        AAAAAA
+    """.trimIndent()
+
     val input = realInput
 
     val regionsMap = input
@@ -318,6 +328,34 @@ NNNNNNNNHHHHHHHHHYYYYYYYYYYYYYYYYYYHHHHHXXXXXXXRRRRRRRRRRRRRRRSSSSSSSSSSSSSSKKKK
         .map(String::trim)
         .map(String::toCharArray)
 
+//    regionsMap.forEach { println(it) }
+
+    val invertedMap = regionsMap.turn()
+
+//    println()
+
+//    invertedMap.forEach { println(it) }
+
+    val horizontal = areaMapOf(regionsMap)
+        .map { e -> e.key to e.value.sumOf { a -> a.costs() } }
+        .sumOf { it.second }
+//        .let { println("Part1: $it") }
+
+    val vertical = areaMapOf(invertedMap)
+        .map { e -> e.key to e.value.sumOf { a -> a.costs() } }
+        .sumOf { it.second }
+//        .let { println("Part1i: $it") }
+
+    println("$horizontal + $vertical = ${horizontal + vertical}")
+
+//    areaMapOf(regionsMap)
+//        .forEach { (c, areas) -> println("$c: ${areas.sumOf { it.costs() }}") }
+//
+//    areaMapOf(invertedMap)
+//        .forEach { (c, areas) -> println("$c: ${areas.sumOf { it.costs() }}") }
+}
+
+fun areaMapOf(regionsMap: List<CharArray>): MutableMap<Char, MutableSet<Area>> {
     val plants = regionsMap
         .map { it.toList() }
         .flatten()
@@ -346,7 +384,7 @@ NNNNNNNNHHHHHHHHHYYYYYYYYYYYYYYYYYYHHHHHXXXXXXXRRRRRRRRRRRRRRRSSSSSSSSSSSSSSKKKK
         }
         regions[pairs.last().second]?.add(Segment(row, IntRange(start, pairs.lastIndex + 1)))
     }
-    println("Regions: ${regions.filter { it.key in listOf('E', 'F') }}")
+    println("Regions: ${regions}")
 
 //    exitProcess(0)
 
@@ -366,33 +404,28 @@ NNNNNNNNHHHHHHHHHYYYYYYYYYYYYYYYYYYHHHHHXXXXXXXRRRRRRRRRRRRRRRSSSSSSSSSSSSSSKKKK
             }
     }
 
-//    areaMap.forEach { c, areas ->
-//        println(c)
-//        areas.forEach { a ->
-//            println(c)
-//            println(a)
-//            println(a.area())
-//            println(a.perimeter())
-//        }
-//    }
-//
-//    areaMap
-//        .map { e -> e.key to e.value.sumOf { area -> area.costs() } }
-//        .forEach {
-//            println("${it.first}: ${it.second}")
-//        }
+    return areaMap
+}
 
-    areaMap
-        .map { e -> e.key to e.value.sumOf { a -> a.costs() } }
-        .sumOf { it.second }
-        .let { println("Part1: $it") }
+private fun List<CharArray>.turn(): List<CharArray> {
+    if (isEmpty()) return emptyList()
 
+    val result = mutableListOf<CharArray>()
+
+    for (col in first().indices) {
+        val arr = CharArray(size)
+        for (row in indices) {
+            arr[row] = get(row)[col]
+        }
+        result.add(arr.reversedArray())
+    }
+    return result.toList()
 }
 
 data class Segment(val row: Int, val range: IntRange) {
     override fun toString() = "[$row,(${range.first},${range.last})]"
 
-    fun plants() = range.last - range.first + 1
+    fun plants() = range.size()
 }
 
 
@@ -433,14 +466,73 @@ data class Area(val segments: Set<Segment>) {
             .flatten()
             .sumOf { it.plants() }
         val bottom = sortedSegs
-                .filter { it.first == lastRow }
-                .map { it.second }
-                .flatten()
-                .sumOf { it.plants() }
+            .filter { it.first == lastRow }
+            .map { it.second }
+            .flatten()
+            .sumOf { it.plants() }
         return top + inbetween + bottom + 2 * segments.size
     }
 
-    fun costs() = area() * perimeter()
+    fun discountedPerimeter(): Int {
+        val sortedSegs = segments
+            .groupBy { it.row }
+            .toList()
+            .sortedBy { it.first }
+
+        val inbetween = sortedSegs
+            .zip(sortedSegs.drop(1))
+            .map { segPair ->
+                assert(segPair.first.first + 1 == segPair.second.first) // consecutive rows
+                val firstSegs = segPair.first.second
+                val secondSegs = segPair.second.second
+                val first = firstSegs.map { it.range }.flatten().toSet()
+                val sec = secondSegs.map { it.range }.flatten().toSet()
+                val fopen = first - first.intersect(sec)
+                val sopen = sec - sec.intersect(first)
+//                println("open: $open")
+//                println("segs: ${open.ranges()}")
+                val rsum = fopen.ranges().count() + sopen.ranges().count()
+                rsum
+            }
+            .sum()
+
+        val firstRow = segments.minOfOrNull { s -> s.row }
+        val lastRow = segments.maxOfOrNull { s -> s.row }
+        val top = sortedSegs
+            .filter { it.first == firstRow }
+            .map { it.second }
+            .flatten()
+            .count()
+        val bottom = sortedSegs
+            .filter { it.first == lastRow }
+            .map { it.second }
+            .flatten()
+            .count()
+        return top + inbetween + bottom
+    }
+
+    fun costs() = area() * discountedPerimeter()
 }
 
 fun IntRange.intersectsWith(pair: IntRange) = intersect(pair.toSet()).isNotEmpty()
+fun IntRange.size() = last - first + 1
+
+fun Set<Int>.ranges(): Set<IntRange> {
+    if (isEmpty()) return emptySet()
+    val ranges = mutableSetOf<IntRange>()
+    val min = min()
+    val max = max()
+    var start = -1
+    for (number in min..max) {
+        if (contains(number)) {
+            if (start == -1) start = number
+            if (number == max) ranges.add(IntRange(start, max))
+        } else {
+            if (start != -1) { //first number of interval not included
+                ranges.add(IntRange(start, number - 1))
+                start = -1
+            }
+        }
+    }
+    return ranges
+}
